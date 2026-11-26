@@ -5,12 +5,13 @@
    recebe a versão mais nova dos arquivos (importante enquanto o projeto
    ainda muda); offline, o app abre com a última versão que foi guardada.
    Para forçar a limpeza do cache antigo, basta mudar o número em CACHE. */
-const CACHE = 'foco-v2';
+const CACHE = 'foco-v3';
 
 const APP_SHELL = [
     './',
     './index.html',
     './style.css',
+    './stats.js',
     './script.js',
     './manifest.webmanifest',
     './icons/icon-192.png',

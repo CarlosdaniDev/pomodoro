@@ -1,5 +1,17 @@
 'use strict';
 
+// Funções puras (e testadas) vindas do stats.js, carregado antes deste arquivo
+const {
+    normalizeTask,
+    calcStreak,
+    calcBestDay,
+    calcAveragePerActiveDay,
+    formatMinutes,
+    groupByTask,
+    remainingSeconds,
+    nextBreakType
+} = window.PomodoroStats;
+
 /* ─────────────────────────────────────────
    ARMAZENAMENTO SEGURO
    Em modo privado (principalmente no Safari), o localStorage pode
@@ -165,7 +177,7 @@ function restoreState() {
     if (Number.isFinite(saved.endTime)) {
         // Estava rodando: recalcula pelo relógio real. Se o tempo acabou com a
         // página fechada, a fase volta ao início e a sessão NÃO é contada.
-        const remaining = Math.ceil((saved.endTime - Date.now()) / 1000);
+        const remaining = remainingSeconds(saved.endTime, Date.now());
         if (remaining > 0) {
             timeLeft = Math.min(remaining, fullDuration);
             startTimer();
@@ -302,14 +314,9 @@ function renderHistory() {
    mesma coisa por vários pomodoros seguidos.
 ───────────────────────────────────────── */
 const TASK_KEY = 'pomodoroTask';
-const TASK_MAX = 60;
 
-/* Tira espaços sobrando e limita o tamanho (o maxlength do HTML não vale
-   para texto colado por script nem para dado antigo do localStorage). */
-function normalizeTask(text) {
-    return String(text || '').replace(/\s+/g, ' ').trim().slice(0, TASK_MAX);
-}
-
+/* normalizeTask (stats.js) tira espaços sobrando e limita o tamanho: o
+   maxlength do HTML não vale para dado antigo do localStorage. */
 function getCurrentTask() {
     const input = document.getElementById('task-input');
     return normalizeTask(input ? input.value : '');
@@ -409,49 +416,17 @@ function startOfDay(daysAgo = 0) {
 /* ─────────────────────────────────────────
    ESTATÍSTICAS
 ───────────────────────────────────────── */
-function getCountForDaysAgo(daysAgo) {
+/* Sessões por dia: [hoje, ontem, anteontem, ...], lidas das chaves diárias.
+   As contas em si (sequência, melhor dia, média) ficam no stats.js.
+   Limite: o histórico diário só guarda 30 dias, então a sequência para aí. */
+function getDailyCounts(days) {
     const now = new Date();
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
-    return parseInt(safeGet(getDayKey(d)), 10) || 0;
-}
-
-/* Dias seguidos com pelo menos 1 sessão. Se hoje ainda está zerado, a
-   sequência não "quebra" — conta a partir de ontem (o dia não acabou).
-   Limite: o histórico diário só guarda 30 dias, então a conta para aí. */
-function getStreak() {
-    let start = getCountForDaysAgo(0) > 0 ? 0 : 1;
-    let streak = 0;
-    for (let i = start; i <= DAYS_TO_KEEP; i++) {
-        if (getCountForDaysAgo(i) > 0) streak++;
-        else break;
+    const counts = [];
+    for (let i = 0; i < days; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        counts.push(parseInt(safeGet(getDayKey(d)), 10) || 0);
     }
-    return streak;
-}
-
-function getBestDay() {
-    let best = { count: 0, daysAgo: 0 };
-    for (let i = 0; i < DAYS_TO_KEEP; i++) {
-        const count = getCountForDaysAgo(i);
-        if (count > best.count) best = { count, daysAgo: i };
-    }
-    return best;
-}
-
-function getAveragePerActiveDay() {
-    let total = 0;
-    let activeDays = 0;
-    for (let i = 0; i < DAYS_TO_KEEP; i++) {
-        const count = getCountForDaysAgo(i);
-        if (count > 0) { total += count; activeDays++; }
-    }
-    return activeDays ? total / activeDays : 0;
-}
-
-function formatMinutes(total) {
-    const h = Math.floor(total / 60);
-    const m = total % 60;
-    if (!h) return `${m}min`;
-    return m ? `${h}h ${m}min` : `${h}h`;
+    return counts;
 }
 
 function formatBestDayLabel(daysAgo) {
@@ -460,24 +435,6 @@ function formatBestDayLabel(daysAgo) {
     const d = new Date(startOfDay(daysAgo));
     const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
     return `melhor dia: ${date}`;
-}
-
-/* Soma o tempo por tarefa nos últimos 7 dias. Agrupa sem diferenciar
-   maiúsculas ("Inglês" e "inglês" são a mesma coisa) e mostra o texto
-   como foi escrito da primeira vez. */
-function getTaskBreakdown(days = 7) {
-    const since = startOfDay(days - 1);
-    const groups = new Map();
-
-    sessions.filter((s) => s.t >= since).forEach((s) => {
-        const key = s.task.toLowerCase();
-        const group = groups.get(key) || { name: s.task || 'Sem tarefa', minutes: 0, count: 0 };
-        group.minutes += s.min;
-        group.count++;
-        groups.set(key, group);
-    });
-
-    return [...groups.values()].sort((a, b) => b.minutes - a.minutes);
 }
 
 function setText(id, text) {
@@ -491,13 +448,16 @@ function renderStats() {
         .filter((s) => s.t >= since7)
         .reduce((sum, s) => sum + s.min, 0);
 
-    const best = getBestDay();
+    // DAYS_TO_KEEP + 1: hoje e os 30 dias anteriores que o histórico guarda
+    const counts = getDailyCounts(DAYS_TO_KEEP + 1);
+    const last30 = counts.slice(0, DAYS_TO_KEEP);
+    const best = calcBestDay(last30);
 
-    setText('stat-streak', getStreak());
+    setText('stat-streak', calcStreak(counts));
     setText('stat-focus-time', formatMinutes(focused7));
     setText('stat-best-day', best.count);
     setText('stat-best-day-label', best.count ? formatBestDayLabel(best.daysAgo) : 'melhor dia (30 dias)');
-    setText('stat-average', getAveragePerActiveDay().toFixed(1).replace('.', ','));
+    setText('stat-average', calcAveragePerActiveDay(last30).toFixed(1).replace('.', ','));
 
     renderTaskBreakdown();
     renderTodaySessions();
@@ -509,7 +469,7 @@ function renderTaskBreakdown() {
     if (!list) return;
     list.textContent = '';
 
-    const groups = getTaskBreakdown(7);
+    const groups = groupByTask(sessions, startOfDay(6)); // últimos 7 dias, contando hoje
     if (!groups.length) {
         list.appendChild(emptyItem('Conclua uma sessão para ver aqui em que seu tempo foi.'));
         return;
@@ -722,11 +682,34 @@ function init() {
     // Lock) quando a aba fica em segundo plano. Ao voltar, recalculamos o
     // tempo real a partir do timestamp salvo e pedimos a tela acesa de novo.
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && isRunning) {
+        if (document.hidden) return;
+        refreshIfDayChanged();
+        if (isRunning) {
             tick(); // atualiza o display e, se o tempo já acabou, encerra a fase na hora
             if (isRunning) requestWakeLock();
         }
     });
+
+    // Virada do dia com o app aberto e parado: confere uma vez por minuto
+    setInterval(refreshIfDayChanged, 60000);
+}
+
+/* ─────────────────────────────────────────
+   VIRADA DO DIA
+   O "HOJE", o gráfico e as estatísticas só eram redesenhados ao concluir
+   uma sessão ou recarregar. Com o app aberto e parado passando da
+   meia-noite, o "HOJE" seguia mostrando o número de ontem. Agora o app
+   guarda qual dia está na tela e redesenha quando ele muda.
+───────────────────────────────────────── */
+let renderedDayKey = getTodayKey();
+
+function refreshIfDayChanged() {
+    const todayKey = getTodayKey();
+    if (todayKey === renderedDayKey) return;
+    renderedDayKey = todayKey;
+    updateTodayDisplay();
+    renderHistory();
+    renderStats();
 }
 
 document.addEventListener('DOMContentLoaded', init);
@@ -831,7 +814,7 @@ function startTimer() {
 function tick() {
     if (!isRunning) return;
 
-    const remaining = Math.ceil((endTime - Date.now()) / 1000);
+    const remaining = remainingSeconds(endTime, Date.now());
     if (remaining <= 0) {
         finishTimer();
     } else {
@@ -869,7 +852,7 @@ function pauseTimer() {
 
     // Guarda o tempo exato que faltava no momento da pausa (o display pode
     // estar até 1s atrasado em relação ao relógio real).
-    timeLeft = Math.max(1, Math.ceil((endTime - Date.now()) / 1000));
+    timeLeft = Math.max(1, remainingSeconds(endTime, Date.now()));
     clearTimers();
     isRunning = false;
     endTime = null;
@@ -974,7 +957,7 @@ function handleTimerEnd() {
         renderHistory();
         renderStats();
 
-        if (pomodoroCount % 4 === 0) {
+        if (nextBreakType(pomodoroCount) === 'long') {
             setLongBreak();
             showToast('long-break');
             sendNotification('🏆 Ciclo completo!', '4 sessões encerradas. Pausa longa merecida.');

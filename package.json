@@ -1,0 +1,10 @@
+{
+  "name": "pomodoro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Concentração e Foco: Pomodoro timer in plain HTML, CSS and JavaScript",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

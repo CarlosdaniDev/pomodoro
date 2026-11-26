@@ -27,6 +27,7 @@
 - The screen stays on while the timer runs (Wake Lock API).
 - Reloading or closing the page doesn't lose the current phase, paused or running.
 - **PWA:** can be installed on the home screen and opens offline.
+- **Automated tests** for the stats and timer rules, run on every push with GitHub Actions.
 
 ## Tech stack
 
@@ -34,6 +35,7 @@
 - **JavaScript (ES6+):** timer logic, state and UI
 - **Web APIs:** Wake Lock, Notifications, Page Visibility, Web Audio, LocalStorage, Service Worker
 - **PWA:** Web App Manifest + Service Worker
+- **Tests:** Node's built-in test runner (`node:test`), no dependencies, + GitHub Actions
 
 ## Technical decisions
 
@@ -46,7 +48,19 @@
 7. **A session log next to the daily counters.** The daily keys only say *how many*. Each finished focus session is also stored as `{ t, min, task }` in a single array (`pomodoroSessions`), kept for 30 days. That's what powers focused time, time per task and today's list. Bad items are dropped on load, and task text is always rendered with `textContent`, never as HTML.
 8. **Alarm generated with the Web Audio API**, with no audio file and no dependency.
 9. **Safe `localStorage` access.** Reads are wrapped in `try/catch` and values are validated: in private mode it can throw, and corrupted settings fall back to the defaults instead of breaking the timer.
-10. **Accessibility:** modal with focus trap and `Esc` to close, `aria-live` announcements, a text summary of the chart for screen readers, visible keyboard focus and support for `prefers-reduced-motion`.
+10. **Pure functions in their own file.** Stats math and timer rules (streak, best day, average, time per task, remaining seconds, which break comes next) live in `stats.js`. They take data and return a result, with no DOM and no `localStorage`, so the same file runs in the browser and in Node tests.
+11. **Day change with the app open.** The app remembers which day is on screen and checks once a minute (and when the tab comes back). After midnight it redraws "today", the chart and the stats, instead of showing yesterday's number until the next session.
+12. **Accessibility:** modal with focus trap and `Esc` to close, `aria-live` announcements, a text summary of the chart for screen readers, visible keyboard focus and support for `prefers-reduced-motion`.
+
+## Running the tests
+
+Requires [Node.js](https://nodejs.org) 20 or newer. There's nothing to install:
+
+```bash
+npm test
+```
+
+The tests are in `tests/stats.test.js` and run automatically on GitHub on every push.
 
 ## Known limitations
 
@@ -73,7 +87,7 @@ Open `index.html` with a local server (for example, the VS Code **Live Server** 
 ## Roadmap
 
 - [ ] Rank system
-- [ ] Automated tests for the timer logic
+- [x] Automated tests for the stats and timer rules
 - [ ] Export history
 
 ---
