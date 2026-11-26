@@ -295,6 +295,305 @@ function renderHistory() {
         ).join(', '));
 }
 
+/* ─────────────────────────────────────────
+   TAREFA DA SESSÃO
+   O texto do campo fica salvo (sobrevive a recarregar) e continua valendo
+   para as próximas sessões até a pessoa trocar — normalmente se estuda a
+   mesma coisa por vários pomodoros seguidos.
+───────────────────────────────────────── */
+const TASK_KEY = 'pomodoroTask';
+const TASK_MAX = 60;
+
+/* Tira espaços sobrando e limita o tamanho (o maxlength do HTML não vale
+   para texto colado por script nem para dado antigo do localStorage). */
+function normalizeTask(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim().slice(0, TASK_MAX);
+}
+
+function getCurrentTask() {
+    const input = document.getElementById('task-input');
+    return normalizeTask(input ? input.value : '');
+}
+
+function initTaskInput() {
+    const input = document.getElementById('task-input');
+    if (!input) return;
+
+    input.value = normalizeTask(safeGet(TASK_KEY));
+    input.addEventListener('input', () => safeSet(TASK_KEY, normalizeTask(input.value)));
+    input.addEventListener('keydown', (event) => {
+        // Enter "confirma": tira o foco do campo para o Espaço voltar a iniciar/pausar
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            input.value = normalizeTask(input.value);
+            input.blur();
+        }
+    });
+}
+
+/* Sugestões do campo: as últimas tarefas diferentes que já foram usadas. */
+function renderTaskSuggestions() {
+    const list = document.getElementById('task-suggestions');
+    if (!list) return;
+
+    const seen = new Set();
+    const recent = [];
+    for (let i = sessions.length - 1; i >= 0 && recent.length < 8; i--) {
+        const task = sessions[i].task;
+        const key = task.toLowerCase();
+        if (task && !seen.has(key)) {
+            seen.add(key);
+            recent.push(task);
+        }
+    }
+
+    list.textContent = '';
+    recent.forEach((task) => {
+        const option = document.createElement('option');
+        option.value = task;
+        list.appendChild(option);
+    });
+}
+
+/* ─────────────────────────────────────────
+   REGISTRO DE SESSÕES
+   Os contadores diários (pomodoro-ANO-MÊS-DIA) só guardam "quantas". Para
+   saber QUANDO, QUANTO TEMPO e EM QUÊ, cada sessão de foco concluída vira um
+   item num array: { t: horário do fim (ms), min: duração, task: texto }.
+   Fica tudo numa chave só e guarda os mesmos 30 dias do histórico diário.
+───────────────────────────────────────── */
+const SESSIONS_KEY = 'pomodoroSessions';
+const DAYS_TO_KEEP = 30;
+const DAY_MS = 86400000;
+
+let sessions = loadSessions();
+
+function loadSessions() {
+    const raw = safeGet(SESSIONS_KEY);
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        // Descarta qualquer item malformado em vez de deixar quebrar as contas
+        return parsed
+            .filter((s) => s && Number.isFinite(s.t) && Number.isFinite(s.min) && s.min > 0)
+            .map((s) => ({ t: s.t, min: Math.round(s.min), task: normalizeTask(s.task) }));
+    } catch (e) {
+        console.warn('Registro de sessões corrompido, começando do zero.', e.message);
+        return [];
+    }
+}
+
+function saveSessions() {
+    safeSet(SESSIONS_KEY, JSON.stringify(sessions));
+}
+
+function logSession(task, minutes) {
+    sessions.push({ t: Date.now(), min: minutes, task });
+    saveSessions();
+}
+
+function pruneOldSessions() {
+    const limit = Date.now() - DAYS_TO_KEEP * DAY_MS;
+    const before = sessions.length;
+    sessions = sessions.filter((s) => s.t >= limit);
+    if (sessions.length !== before) saveSessions();
+}
+
+/* Início do dia (00:00) de N dias atrás, no fuso do aparelho. */
+function startOfDay(daysAgo = 0) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).getTime();
+}
+
+/* ─────────────────────────────────────────
+   ESTATÍSTICAS
+───────────────────────────────────────── */
+function getCountForDaysAgo(daysAgo) {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+    return parseInt(safeGet(getDayKey(d)), 10) || 0;
+}
+
+/* Dias seguidos com pelo menos 1 sessão. Se hoje ainda está zerado, a
+   sequência não "quebra" — conta a partir de ontem (o dia não acabou).
+   Limite: o histórico diário só guarda 30 dias, então a conta para aí. */
+function getStreak() {
+    let start = getCountForDaysAgo(0) > 0 ? 0 : 1;
+    let streak = 0;
+    for (let i = start; i <= DAYS_TO_KEEP; i++) {
+        if (getCountForDaysAgo(i) > 0) streak++;
+        else break;
+    }
+    return streak;
+}
+
+function getBestDay() {
+    let best = { count: 0, daysAgo: 0 };
+    for (let i = 0; i < DAYS_TO_KEEP; i++) {
+        const count = getCountForDaysAgo(i);
+        if (count > best.count) best = { count, daysAgo: i };
+    }
+    return best;
+}
+
+function getAveragePerActiveDay() {
+    let total = 0;
+    let activeDays = 0;
+    for (let i = 0; i < DAYS_TO_KEEP; i++) {
+        const count = getCountForDaysAgo(i);
+        if (count > 0) { total += count; activeDays++; }
+    }
+    return activeDays ? total / activeDays : 0;
+}
+
+function formatMinutes(total) {
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    if (!h) return `${m}min`;
+    return m ? `${h}h ${m}min` : `${h}h`;
+}
+
+function formatBestDayLabel(daysAgo) {
+    if (daysAgo === 0) return 'melhor dia: hoje';
+    if (daysAgo === 1) return 'melhor dia: ontem';
+    const d = new Date(startOfDay(daysAgo));
+    const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return `melhor dia: ${date}`;
+}
+
+/* Soma o tempo por tarefa nos últimos 7 dias. Agrupa sem diferenciar
+   maiúsculas ("Inglês" e "inglês" são a mesma coisa) e mostra o texto
+   como foi escrito da primeira vez. */
+function getTaskBreakdown(days = 7) {
+    const since = startOfDay(days - 1);
+    const groups = new Map();
+
+    sessions.filter((s) => s.t >= since).forEach((s) => {
+        const key = s.task.toLowerCase();
+        const group = groups.get(key) || { name: s.task || 'Sem tarefa', minutes: 0, count: 0 };
+        group.minutes += s.min;
+        group.count++;
+        groups.set(key, group);
+    });
+
+    return [...groups.values()].sort((a, b) => b.minutes - a.minutes);
+}
+
+function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+}
+
+function renderStats() {
+    const since7 = startOfDay(6);
+    const focused7 = sessions
+        .filter((s) => s.t >= since7)
+        .reduce((sum, s) => sum + s.min, 0);
+
+    const best = getBestDay();
+
+    setText('stat-streak', getStreak());
+    setText('stat-focus-time', formatMinutes(focused7));
+    setText('stat-best-day', best.count);
+    setText('stat-best-day-label', best.count ? formatBestDayLabel(best.daysAgo) : 'melhor dia (30 dias)');
+    setText('stat-average', getAveragePerActiveDay().toFixed(1).replace('.', ','));
+
+    renderTaskBreakdown();
+    renderTodaySessions();
+    renderTaskSuggestions();
+}
+
+function renderTaskBreakdown() {
+    const list = document.getElementById('task-breakdown');
+    if (!list) return;
+    list.textContent = '';
+
+    const groups = getTaskBreakdown(7);
+    if (!groups.length) {
+        list.appendChild(emptyItem('Conclua uma sessão para ver aqui em que seu tempo foi.'));
+        return;
+    }
+
+    // Mostra as 5 maiores e junta o resto em "Outras"
+    const top = groups.slice(0, 5);
+    const rest = groups.slice(5);
+    if (rest.length) {
+        top.push({
+            name: `Outras (${rest.length})`,
+            minutes: rest.reduce((sum, g) => sum + g.minutes, 0),
+            count: rest.reduce((sum, g) => sum + g.count, 0)
+        });
+    }
+
+    const max = Math.max(...top.map((g) => g.minutes));
+    top.forEach((group) => {
+        const item = document.createElement('li');
+        item.className = 'task-row';
+
+        const head = document.createElement('div');
+        head.className = 'task-row-head';
+
+        const name = document.createElement('span');
+        name.className = 'task-row-name';
+        name.textContent = group.name; // textContent: o texto do usuário nunca vira HTML
+
+        const value = document.createElement('span');
+        value.className = 'task-row-value';
+        value.textContent = `${formatMinutes(group.minutes)} · ${group.count}×`;
+
+        const track = document.createElement('div');
+        track.className = 'task-row-track';
+        const bar = document.createElement('div');
+        bar.className = 'task-row-bar';
+        bar.style.width = Math.max(4, Math.round((group.minutes / max) * 100)) + '%';
+        track.appendChild(bar);
+
+        head.append(name, value);
+        item.append(head, track);
+        list.appendChild(item);
+    });
+}
+
+function renderTodaySessions() {
+    const list = document.getElementById('today-sessions');
+    if (!list) return;
+    list.textContent = '';
+
+    const today = sessions.filter((s) => s.t >= startOfDay(0)).reverse(); // mais recente primeiro
+    if (!today.length) {
+        list.appendChild(emptyItem('Nenhuma sessão concluída hoje ainda.'));
+        return;
+    }
+
+    today.forEach((s) => {
+        const d = new Date(s.t);
+        const item = document.createElement('li');
+
+        const time = document.createElement('span');
+        time.className = 'session-time';
+        time.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+        const task = document.createElement('span');
+        task.className = 'session-task' + (s.task ? '' : ' session-task--empty');
+        task.textContent = s.task || 'Sem tarefa';
+
+        const min = document.createElement('span');
+        min.className = 'session-min';
+        min.textContent = `${s.min}min`;
+
+        item.append(time, task, min);
+        list.appendChild(item);
+    });
+}
+
+function emptyItem(text) {
+    const item = document.createElement('li');
+    item.className = 'stats-empty';
+    item.textContent = text;
+    return item;
+}
+
 /* Apaga todos os registros diários (usado ao zerar o progresso). */
 function clearAllDailyKeys() {
     try {
@@ -401,7 +700,10 @@ function init() {
     updateStats();
     updateTodayDisplay();
     cleanupOldDailyKeys();
+    pruneOldSessions();
+    initTaskInput();
     renderHistory();
+    renderStats();
     initEventListeners();
     registerServiceWorker();
 
@@ -666,9 +968,11 @@ function handleTimerEnd() {
     if (!isBreak) {
         pomodoroCount++;
         incrementTodayCount();
+        logSession(getCurrentTask(), cfg.focus);
         updateStats();
         updateTodayDisplay();
         renderHistory();
+        renderStats();
 
         if (pomodoroCount % 4 === 0) {
             setLongBreak();
@@ -847,9 +1151,12 @@ function confirmResetSessions() {
     pomodoroCount = 0;
     safeRemove('totalPomodoros');
     clearAllDailyKeys(); // inclui o histórico dos 7 dias, como o aviso do modal diz
+    sessions = [];
+    safeRemove(SESSIONS_KEY);
     updateStats();
     updateTodayDisplay();
     renderHistory();
+    renderStats();
     closeResetModal();
 }
 

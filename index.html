@@ -24,6 +24,14 @@
             <div class="timer-display" id="timer" aria-live="polite" aria-atomic="true">25:00</div>
         </div>
 
+        <!-- Tarefa da sessão: fica salva e é gravada junto com cada sessão concluída -->
+        <div class="task-field">
+            <label for="task-input" class="task-label">NO QUE VOCÊ VAI FOCAR?</label>
+            <input type="text" id="task-input" list="task-suggestions" maxlength="60"
+                   placeholder="Ex.: estudar Banco de Dados" autocomplete="off" enterkeyhint="done">
+            <datalist id="task-suggestions"></datalist>
+        </div>
+
         <div class="controls">
             <button type="button" id="startPauseBtn">▶ INICIAR</button>
             <button type="button" id="resetBtn">↺ RESETAR</button>
@@ -41,11 +49,38 @@
         </div>
     </div>
 
-    <!-- Histórico dos últimos 7 dias (desenhado pelo script.js) -->
+    <!-- Estatísticas e histórico (tudo desenhado pelo script.js) -->
     <section class="history-panel" aria-labelledby="history-title">
-        <div class="config-title" id="history-title">📊 ÚLTIMOS 7 DIAS</div>
+        <div class="config-title" id="history-title">📊 ESTATÍSTICAS</div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-value" id="stat-streak">0</span>
+                <span class="stat-name">dias seguidos</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-focus-time">0min</span>
+                <span class="stat-name">focado em 7 dias</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-best-day">0</span>
+                <span class="stat-name" id="stat-best-day-label">melhor dia (30 dias)</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="stat-average">0</span>
+                <span class="stat-name">média por dia ativo</span>
+            </div>
+        </div>
+
+        <div class="stats-subtitle">ÚLTIMOS 7 DIAS</div>
         <div id="history-chart" class="history-chart" role="img" aria-label="Sessões por dia nos últimos 7 dias"></div>
         <div id="history-summary" class="history-summary"></div>
+
+        <div class="stats-subtitle">EM QUE VOCÊ FOCOU (7 DIAS)</div>
+        <ul id="task-breakdown" class="task-breakdown"></ul>
+
+        <div class="stats-subtitle">SESSÕES DE HOJE</div>
+        <ul id="today-sessions" class="today-sessions"></ul>
     </section>
 
     <!-- Painel de configurações -->

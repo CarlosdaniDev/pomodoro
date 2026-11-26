@@ -19,6 +19,9 @@
 - **Skip phase** without counting the session or XP.
 - **Keyboard shortcuts:** `Space` starts/pauses and `S` skips the phase.
 - Gamification: XP, levels (every 10 sessions) and a daily session counter.
+- **Task per session:** type what you're focusing on; it's saved with every completed session, and recent tasks show up as suggestions.
+- **Statistics:** day streak, focused time in the last 7 days, best day and average per active day (last 30 days).
+- **Time per task:** where your focus time went in the last 7 days, and a list of today's sessions.
 - **Last 7 days history** as a bar chart.
 - End-of-phase alerts: sound alarm, system notification and remaining time in the tab title.
 - The screen stays on while the timer runs (Wake Lock API).
@@ -40,9 +43,10 @@
 4. **Notifications through the Service Worker.** On Chrome for Android, `new Notification()` throws an error; the notification must be sent with `registration.showNotification()`. The code tries the Service Worker first and falls back to the constructor.
 5. **"Network first, cache as fallback" Service Worker.** Online, it always serves the newest files; offline, it opens the last cached version.
 6. **History without a backend.** Each day is a `localStorage` key (`pomodoro-YEAR-MONTH-DAY`); the chart reads the last 7 days, and records older than 30 days are deleted.
-7. **Alarm generated with the Web Audio API**, with no audio file and no dependency.
-8. **Safe `localStorage` access.** Reads are wrapped in `try/catch` and values are validated: in private mode it can throw, and corrupted settings fall back to the defaults instead of breaking the timer.
-9. **Accessibility:** modal with focus trap and `Esc` to close, `aria-live` announcements, a text summary of the chart for screen readers, visible keyboard focus and support for `prefers-reduced-motion`.
+7. **A session log next to the daily counters.** The daily keys only say *how many*. Each finished focus session is also stored as `{ t, min, task }` in a single array (`pomodoroSessions`), kept for 30 days. That's what powers focused time, time per task and today's list. Bad items are dropped on load, and task text is always rendered with `textContent`, never as HTML.
+8. **Alarm generated with the Web Audio API**, with no audio file and no dependency.
+9. **Safe `localStorage` access.** Reads are wrapped in `try/catch` and values are validated: in private mode it can throw, and corrupted settings fall back to the defaults instead of breaking the timer.
+10. **Accessibility:** modal with focus trap and `Esc` to close, `aria-live` announcements, a text summary of the chart for screen readers, visible keyboard focus and support for `prefers-reduced-motion`.
 
 ## Known limitations
 

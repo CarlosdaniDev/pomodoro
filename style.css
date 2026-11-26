@@ -572,6 +572,178 @@ button.btn-danger:hover {
     color: #94a3b8;
 }
 
+/* ── TAREFA DA SESSÃO ── */
+.task-field {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 0 auto 14px;
+    max-width: 340px;
+}
+
+.task-label {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: #94a3b8;
+    font-weight: bold;
+}
+
+#task-input {
+    width: 100%;
+    padding: 9px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    color: #f8fafc;
+    font-size: 0.95rem;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+#task-input:focus {
+    border-color: var(--primary);
+}
+
+#task-input::placeholder {
+    color: #64748b;
+}
+
+/* ── ESTATÍSTICAS ── */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stat-value {
+    font-family: 'Courier New', monospace;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--primary);
+}
+
+.stat-name {
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    color: #94a3b8;
+}
+
+.stats-subtitle {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: #94a3b8;
+    font-weight: bold;
+    margin: 18px 0 10px;
+    text-align: left;
+}
+
+.task-breakdown,
+.today-sessions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+.task-row + .task-row {
+    margin-top: 10px;
+}
+
+.task-row-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+}
+
+.task-row-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-row-value {
+    flex-shrink: 0;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+.task-row-track {
+    height: 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+}
+
+.task-row-bar {
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--primary));
+    transition: width 0.5s ease-in-out;
+}
+
+.today-sessions li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 0.85rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.today-sessions li:last-child {
+    border-bottom: none;
+}
+
+.session-time {
+    font-family: 'Courier New', monospace;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.session-task {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-task--empty {
+    color: #64748b;
+    font-style: italic;
+}
+
+.session-min {
+    color: #94a3b8;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+}
+
+li.stats-empty {
+    display: block;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-style: italic;
+    text-align: center;
+    border: none;
+}
+
 /* ── ATALHOS ── */
 .shortcuts-hint {
     font-size: 0.8rem;
