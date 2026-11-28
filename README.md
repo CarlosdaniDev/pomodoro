@@ -1,5 +1,7 @@
 # Concentração e Foco | Pomodoro Timer
 
+[![Tests](https://github.com/CarlosdaniDev/pomodoro/actions/workflows/test.yml/badge.svg)](https://github.com/CarlosdaniDev/pomodoro/actions/workflows/test.yml)
+
 **A Pomodoro timer with a dark terminal look, XP levels and a weekly history chart, built with plain HTML, CSS and JavaScript (no libraries, no framework). Installable as a PWA and works offline.**
 
 🌐 **Live demo:** [carlosdanidev.github.io/pomodoro](https://carlosdanidev.github.io/pomodoro/)
