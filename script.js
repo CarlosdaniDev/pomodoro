@@ -172,7 +172,7 @@ function restoreState() {
 
     const fullDuration = isBreak ? currentBreakDuration : cfg.focus * 60;
     timeLeft = fullDuration;
-    if (isBreak) updateTimerLabel();
+    updateTimerLabel();
 
     if (Number.isFinite(saved.endTime)) {
         // Estava rodando: recalcula pelo relógio real. Se o tempo acabou com a
@@ -573,7 +573,7 @@ function incrementTodayCount() {
 
 function updateTodayDisplay() {
     const el = document.getElementById('today-counter');
-    if (el) el.innerHTML = `HOJE: <strong>${getTodayCount()}</strong>`;
+    if (el) el.innerHTML = `Hoje: <strong>${getTodayCount()}</strong>`;
 }
 
 /* Chaves de dias antigos (pomodoro-2026-3-14, etc.) nunca eram apagadas e
@@ -669,6 +669,8 @@ function init() {
 
     // Retoma a fase (foco/pausa), pausada ou rodando, se a página foi recarregada
     restoreState();
+    updateTimerLabel();
+    updateStartPauseBtn();
     updateDisplay();
     updateTabTitle();
 
@@ -722,6 +724,9 @@ function initEventListeners() {
     document.getElementById('startPauseBtn').addEventListener('click', toggleStartPause);
     document.getElementById('resetBtn').addEventListener('click', resetTimer);
     document.getElementById('skipBtn').addEventListener('click', skipPhase);
+    document.querySelectorAll('.mode-tab').forEach((tab) => {
+        tab.addEventListener('click', () => switchMode(tab.dataset.mode));
+    });
     document.getElementById('openResetModalBtn').addEventListener('click', openResetModal);
     document.getElementById('applyConfigBtn').addEventListener('click', applyConfig);
     document.getElementById('toast-btn').addEventListener('click', dismissToast);
@@ -879,7 +884,10 @@ function toggleStartPause() {
 
 function updateStartPauseBtn() {
     const btn = document.getElementById('startPauseBtn');
-    if (btn) btn.textContent = isRunning ? '⏸ PAUSAR' : '▶ INICIAR';
+    if (!btn) return;
+    const icon = isRunning ? 'i-pause' : 'i-play';
+    const text = isRunning ? 'Pausar' : 'Iniciar';
+    btn.innerHTML = `<svg aria-hidden="true"><use href="#${icon}"/></svg>${text}`;
 }
 
 function resetTimer() {
@@ -975,6 +983,32 @@ function handleTimerEnd() {
     saveState(); // grava a nova fase já com o tempo cheio, parada
 }
 
+/* Troca de fase pelas abas (Foco / Pausa curta / Pausa longa). Funciona
+   como o "pular": para o timer e não conta sessão nem dá XP. */
+function switchMode(mode) {
+    const current = !isBreak ? 'focus' : breakType;
+    if (mode === current) return;
+
+    clearTimers();
+    isRunning = false;
+    endTime = null;
+    releaseWakeLock();
+
+    const timerEl = document.getElementById('timer');
+    if (timerEl) timerEl.classList.remove('running');
+
+    const toast = document.getElementById('toast');
+    if (toast) toast.classList.remove('toast--show');
+
+    if (mode === 'short') setShortBreak();
+    else if (mode === 'long') setLongBreak();
+    else setFocus();
+
+    updateStartPauseBtn();
+    updateTabTitle();
+    saveState();
+}
+
 /* ─────────────────────────────────────────
    MODOS
 ───────────────────────────────────────── */
@@ -1006,12 +1040,33 @@ function setLongBreak() {
     updateTimerLabel();
 }
 
+/* A cor de cada fase vem do CSS (body[data-mode]): laranja no foco,
+   verde-água na pausa curta e azul na pausa longa. */
+function currentMode() {
+    return isBreak ? breakType : 'focus';
+}
+
 function updateTimerLabel() {
-    const label   = document.getElementById('timer-label');
-    const timerEl = document.getElementById('timer');
-    const color   = isBreak ? '#10b981' : '#3b82f6';
-    if (label)   { label.innerText = isBreak ? 'MODO: DESCANSO' : 'MODO: FOCO'; label.style.color = color; }
-    if (timerEl) timerEl.style.color = color;
+    const mode = currentMode();
+    document.body.dataset.mode = mode;
+    document.querySelectorAll('.mode-tab').forEach((tab) => {
+        tab.setAttribute('aria-pressed', String(tab.dataset.mode === mode));
+    });
+    updateCycle();
+}
+
+/* Bolinhas do ciclo de 4 sessões e o texto embaixo do tempo */
+function updateCycle() {
+    const done = (isBreak && breakType === 'long') ? 4 : pomodoroCount % 4;
+    document.querySelectorAll('#cycle-dots i').forEach((dot, i) => {
+        dot.classList.toggle('done', i < done);
+        dot.classList.toggle('current', !isBreak && i === done);
+    });
+
+    const label = document.getElementById('timer-label');
+    if (!label) return;
+    if (!isBreak) label.textContent = `sessão ${done + 1} de 4`;
+    else label.textContent = breakType === 'long' ? 'pausa longa' : 'pausa curta';
 }
 
 /* ─────────────────────────────────────────
@@ -1023,7 +1078,17 @@ function updateDisplay() {
     const min = Math.floor(timeLeft / 60).toString().padStart(2, '0');
     const sec = (timeLeft % 60).toString().padStart(2, '0');
     timerEl.innerText = `${min}:${sec}`;
+
+    // Anel de progresso: cheio no começo da fase, esvazia até o fim
+    const ring = document.getElementById('ring-progress');
+    if (ring) {
+        const total = isBreak ? currentBreakDuration : cfg.focus * 60;
+        const fraction = total > 0 ? Math.min(1, Math.max(0, timeLeft / total)) : 0;
+        ring.style.strokeDashoffset = String(RING_LENGTH * (1 - fraction));
+    }
 }
+
+const RING_LENGTH = 2 * Math.PI * 134; // circunferência do círculo do SVG (r = 134)
 
 function updatePhrase(type) {
     const container = document.getElementById('message-container');
@@ -1044,14 +1109,20 @@ function updateStats() {
 
     safeSet('totalPomodoros', pomodoroCount);
 
-    if (counterEl) counterEl.innerHTML = `SESSÕES CONCLUÍDAS: <strong>#${pomodoroCount}</strong>`;
+    if (counterEl) counterEl.innerHTML = `Total: <strong>${pomodoroCount}</strong>`;
 
     const xpPercent = (pomodoroCount % 10) * 10;
     const levelNum  = Math.floor(pomodoroCount / 10) + 1;
     const title     = LEVEL_TITLES[Math.min(levelNum - 1, LEVEL_TITLES.length - 1)];
 
     if (xpBar)   xpBar.style.width = xpPercent + '%';
-    if (levelEl) levelEl.innerText = `NÍVEL: ${levelNum} — ${title}`;
+    if (levelEl) {
+        levelEl.querySelector('#level-num').textContent = `Nv ${levelNum}`;
+        levelEl.querySelector('#level-title').textContent = title;
+    }
+    setText('xp-label', `Nível ${levelNum} → ${levelNum + 1}`);
+    setText('xp-count', `${pomodoroCount % 10} / 10 sessões`);
+    updateCycle();
 }
 
 /* ─────────────────────────────────────────
@@ -1065,9 +1136,9 @@ function showToast(type) {
     const btn   = document.getElementById('toast-btn');
 
     const configs = {
-        'focus-done': { icon: '🎯', title: 'SESSÃO CONCLUÍDA!',   sub: 'Hora de respirar. Você merece.',         btn: '▶ INICIAR DESCANSO',  cls: 'toast toast--break toast--show' },
-        'long-break': { icon: '🏆', title: 'CICLO COMPLETO!',      sub: '4 sessões encerradas. Pausa longa.',      btn: '☕ INICIAR PAUSA LONGA', cls: 'toast toast--long toast--show'  },
-        'break-done': { icon: '⚡', title: 'DESCANSO ENCERRADO!',  sub: 'Foco máximo. Vamos lá.',                 btn: '🔥 VOLTAR AO FOCO',   cls: 'toast toast--focus toast--show' }
+        'focus-done': { icon: '🎯', title: 'Sessão concluída!',   sub: 'Hora de respirar. Você merece.',     btn: 'Iniciar pausa',       cls: 'toast toast--break toast--show' },
+        'long-break': { icon: '🏆', title: 'Ciclo completo!',     sub: '4 sessões encerradas. Pausa longa.', btn: 'Iniciar pausa longa', cls: 'toast toast--long toast--show'  },
+        'break-done': { icon: '⚡', title: 'Descanso encerrado!', sub: 'Foco máximo. Vamos lá.',             btn: 'Voltar ao foco',      cls: 'toast toast--focus toast--show' }
     };
 
     const c = configs[type];

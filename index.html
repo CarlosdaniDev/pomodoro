@@ -4,112 +4,164 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Cronômetro Pomodoro com gamificação por XP/nível, histórico dos últimos 7 dias e progresso salvo no navegador.">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#0E1014">
     <title>Concentração e Foco</title>
     <link rel="icon" href="icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-mode="focus">
 
-    <header>
-        <h1>Concentração e Foco</h1>
+    <!-- Ícones SVG reaproveitados com <use>, sem biblioteca externa -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="5" width="4.5" height="14" rx="1.2"/><rect fill="currentColor" x="13.5" y="5" width="4.5" height="14" rx="1.2"/></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></symbol>
+        <symbol id="i-skip" viewBox="0 0 24 24"><path fill="currentColor" d="M5 6.2v11.6a1 1 0 0 0 1.55.83L15 13v4.5a1 1 0 0 0 2 0v-11a1 1 0 0 0-2 0V11L6.55 5.37A1 1 0 0 0 5 6.2z"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    </svg>
+
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <h1>Concentração e Foco</h1>
+        </div>
+        <!-- Nível atual, preenchido pelo script.js -->
+        <div class="level-chip" id="level" aria-label="Nível atual">
+            <b id="level-num">Nv 1</b><span id="level-title">Iniciante</span>
+        </div>
     </header>
 
-    <div class="dashboard">
-        <div class="timer-section">
-            <div id="timer-label" class="mode-label">MODO: FOCO</div>
-            <!-- aria-live: leitores de tela anunciam a contagem sem precisar que o usuário fique consultando -->
-            <div class="timer-display" id="timer" aria-live="polite" aria-atomic="true">25:00</div>
-        </div>
+    <main class="layout">
 
-        <!-- Tarefa da sessão: fica salva e é gravada junto com cada sessão concluída -->
-        <div class="task-field">
-            <label for="task-input" class="task-label">NO QUE VOCÊ VAI FOCAR?</label>
-            <input type="text" id="task-input" list="task-suggestions" maxlength="60"
-                   placeholder="Ex.: estudar Banco de Dados" autocomplete="off" enterkeyhint="done">
-            <datalist id="task-suggestions"></datalist>
-        </div>
-
-        <div class="controls">
-            <button type="button" id="startPauseBtn">▶ INICIAR</button>
-            <button type="button" id="resetBtn">↺ RESETAR</button>
-            <button type="button" id="skipBtn" title="Pular para a próxima fase sem contar a sessão (atalho: S)">⏭ PULAR FASE</button>
-            <button type="button" id="openResetModalBtn" class="btn-danger">🗑 ZERAR SESSÕES</button>
-        </div>
-
-        <div class="xp-container">
-            <div id="level">NÍVEL: 1 — Iniciante</div>
-            <div id="counter">SESSÕES CONCLUÍDAS: <strong>#0</strong></div>
-            <div id="today-counter">HOJE: <strong>0</strong></div>
-            <div id="barra">
-                <div id="xp-bar"></div>
+        <!-- Timer -->
+        <section class="card timer-card" aria-label="Cronômetro">
+            <div class="mode-tabs" id="mode-tabs" role="group" aria-label="Fase do ciclo">
+                <button type="button" class="mode-tab" data-mode="focus">Foco</button>
+                <button type="button" class="mode-tab" data-mode="short">Pausa curta</button>
+                <button type="button" class="mode-tab" data-mode="long">Pausa longa</button>
             </div>
+
+            <div class="ring">
+                <svg viewBox="0 0 300 300" aria-hidden="true">
+                    <circle class="ring-track" cx="150" cy="150" r="134"/>
+                    <circle class="ring-progress" id="ring-progress" cx="150" cy="150" r="134"/>
+                </svg>
+                <div class="ring-center">
+                    <!-- aria-live: leitores de tela anunciam a contagem sem precisar que o usuário fique consultando -->
+                    <div class="timer-display" id="timer" aria-live="polite" aria-atomic="true">25:00</div>
+                    <div class="mode-label" id="timer-label">sessão 1 de 4</div>
+                </div>
+            </div>
+
+            <div class="cycle-dots" id="cycle-dots" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+            </div>
+
+            <!-- Tarefa da sessão: fica salva e é gravada junto com cada sessão concluída -->
+            <div class="task-field">
+                <label for="task-input" class="visually-hidden">No que você vai focar?</label>
+                <svg class="task-icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                <input type="text" id="task-input" list="task-suggestions" maxlength="60"
+                       placeholder="No que você vai focar?" autocomplete="off" enterkeyhint="done">
+                <datalist id="task-suggestions"></datalist>
+            </div>
+
+            <div class="controls">
+                <button type="button" id="resetBtn" class="icon-btn" aria-label="Resetar" title="Resetar">
+                    <svg aria-hidden="true"><use href="#i-reset"/></svg>
+                </button>
+                <button type="button" id="startPauseBtn" class="play-btn">Iniciar</button>
+                <button type="button" id="skipBtn" class="icon-btn" aria-label="Pular fase" title="Pular para a próxima fase sem contar a sessão (atalho: S)">
+                    <svg aria-hidden="true"><use href="#i-skip"/></svg>
+                </button>
+            </div>
+
+            <p id="message-container" class="quote">"Prepare-se para o próximo nível."</p>
+        </section>
+
+        <div class="side">
+            <!-- Progresso -->
+            <section class="card" aria-labelledby="progress-title">
+                <h2 class="card-title" id="progress-title">Seu progresso</h2>
+
+                <div class="stats-grid">
+                    <div class="stat-card stat--focus">
+                        <span class="stat-value" id="stat-streak">0</span>
+                        <span class="stat-name">dias seguidos</span>
+                    </div>
+                    <div class="stat-card stat--gold">
+                        <span class="stat-value" id="stat-focus-time">0min</span>
+                        <span class="stat-name">focado em 7 dias</span>
+                    </div>
+                    <div class="stat-card stat--teal">
+                        <span class="stat-value" id="stat-best-day">0</span>
+                        <span class="stat-name" id="stat-best-day-label">melhor dia (30 dias)</span>
+                    </div>
+                    <div class="stat-card stat--blue">
+                        <span class="stat-value" id="stat-average">0</span>
+                        <span class="stat-name">média por dia ativo</span>
+                    </div>
+                </div>
+
+                <div class="xp-head">
+                    <span id="xp-label">Nível 1 → 2</span>
+                    <span id="xp-count">0 / 10 sessões</span>
+                </div>
+                <div class="xp-track" id="barra"><div id="xp-bar"></div></div>
+
+                <div class="totals">
+                    <span id="today-counter">Hoje: <strong>0</strong></span>
+                    <span id="counter">Total: <strong>0</strong></span>
+                </div>
+            </section>
+
+            <!-- Histórico (desenhado pelo script.js) -->
+            <section class="card history-panel" aria-labelledby="history-title">
+                <h2 class="card-title" id="history-title">Últimos 7 dias</h2>
+                <div id="history-chart" class="history-chart" role="img" aria-label="Sessões por dia nos últimos 7 dias"></div>
+                <div id="history-summary" class="history-summary"></div>
+
+                <h3 class="stats-subtitle">Em que você focou (7 dias)</h3>
+                <ul id="task-breakdown" class="task-breakdown"></ul>
+
+                <h3 class="stats-subtitle">Sessões de hoje</h3>
+                <ul id="today-sessions" class="today-sessions"></ul>
+            </section>
+
+            <!-- Configurações -->
+            <section class="card config-panel" aria-labelledby="config-title">
+                <h2 class="card-title" id="config-title">Configurações</h2>
+                <div class="config-grid">
+                    <label>
+                        <span>Foco (min)</span>
+                        <input type="number" id="cfg-focus" value="25" min="1" max="90">
+                    </label>
+                    <label>
+                        <span>Pausa curta</span>
+                        <input type="number" id="cfg-short" value="5" min="1" max="30">
+                    </label>
+                    <label>
+                        <span>Pausa longa</span>
+                        <input type="number" id="cfg-long" value="20" min="5" max="60">
+                    </label>
+                </div>
+                <div class="config-actions">
+                    <button type="button" id="applyConfigBtn" class="btn-secondary">Aplicar</button>
+                    <span id="config-feedback" class="config-feedback" role="status">Aplicado!</span>
+                    <button type="button" id="openResetModalBtn" class="btn-danger">Zerar sessões</button>
+                </div>
+            </section>
         </div>
-    </div>
+    </main>
 
-    <!-- Estatísticas e histórico (tudo desenhado pelo script.js) -->
-    <section class="history-panel" aria-labelledby="history-title">
-        <div class="config-title" id="history-title">📊 ESTATÍSTICAS</div>
-
-        <div class="stats-grid">
-            <div class="stat-card">
-                <span class="stat-value" id="stat-streak">0</span>
-                <span class="stat-name">dias seguidos</span>
-            </div>
-            <div class="stat-card">
-                <span class="stat-value" id="stat-focus-time">0min</span>
-                <span class="stat-name">focado em 7 dias</span>
-            </div>
-            <div class="stat-card">
-                <span class="stat-value" id="stat-best-day">0</span>
-                <span class="stat-name" id="stat-best-day-label">melhor dia (30 dias)</span>
-            </div>
-            <div class="stat-card">
-                <span class="stat-value" id="stat-average">0</span>
-                <span class="stat-name">média por dia ativo</span>
-            </div>
-        </div>
-
-        <div class="stats-subtitle">ÚLTIMOS 7 DIAS</div>
-        <div id="history-chart" class="history-chart" role="img" aria-label="Sessões por dia nos últimos 7 dias"></div>
-        <div id="history-summary" class="history-summary"></div>
-
-        <div class="stats-subtitle">EM QUE VOCÊ FOCOU (7 DIAS)</div>
-        <ul id="task-breakdown" class="task-breakdown"></ul>
-
-        <div class="stats-subtitle">SESSÕES DE HOJE</div>
-        <ul id="today-sessions" class="today-sessions"></ul>
-    </section>
-
-    <!-- Painel de configurações -->
-    <div class="config-panel">
-        <div class="config-title">⚙ CONFIGURAÇÕES</div>
-        <div class="config-grid">
-            <label>
-                <span>Foco (min)</span>
-                <input type="number" id="cfg-focus" value="25" min="1" max="90">
-            </label>
-            <label>
-                <span>Pausa curta (min)</span>
-                <input type="number" id="cfg-short" value="5" min="1" max="30">
-            </label>
-            <label>
-                <span>Pausa longa (min)</span>
-                <input type="number" id="cfg-long" value="20" min="5" max="60">
-            </label>
-        </div>
-        <button type="button" id="applyConfigBtn">✔ APLICAR</button>
-        <span id="config-feedback" class="config-feedback" role="status">✔ Aplicado!</span>
-    </div>
-
-    <div id="message-container">
-        "Prepare-se para o próximo nível."
-    </div>
-
-    <article>
-        <h2>O que é a Técnica POMODORO?</h2>
+    <article class="about">
+        <h2>O que é a Técnica Pomodoro?</h2>
         <p>A Técnica Pomodoro divide o trabalho em blocos de foco separados por pausas curtas.
             Após quatro blocos, você ganha uma pausa longa.
             Os tempos padrão são 25 min de foco, 5 min de pausa curta e 20 min de pausa longa,
@@ -128,18 +180,18 @@
     <!-- Modal de confirmação de reset -->
     <div id="modal-overlay" class="modal-overlay">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <div class="modal-icon">⚠️</div>
-            <div class="modal-title" id="modal-title">ZERAR PROGRESSO?</div>
+            <div class="modal-icon" aria-hidden="true">!</div>
+            <div class="modal-title" id="modal-title">Zerar progresso?</div>
             <div class="modal-sub">Todas as sessões serão apagadas e você voltará ao nível 1. Essa ação não pode ser desfeita.</div>
             <div class="modal-actions">
-                <button type="button" class="modal-btn-cancel" id="modalCancelBtn">CANCELAR</button>
-                <button type="button" class="modal-btn-confirm btn-danger" id="modalConfirmBtn">SIM, ZERAR</button>
+                <button type="button" class="modal-btn-cancel" id="modalCancelBtn">Cancelar</button>
+                <button type="button" class="modal-btn-confirm" id="modalConfirmBtn">Sim, zerar</button>
             </div>
         </div>
     </div>
 
     <footer>
-        Criado: 2026 | <a href="https://github.com/CarlosdaniDev" target="_blank" rel="noopener">CarlosDaniDev</a> — ADS_Dev_Uninter
+        Feito por <a href="https://github.com/CarlosdaniDev" target="_blank" rel="noopener">Carlos Daniel</a> · 2026
     </footer>
 
     <script src="stats.js"></script>
