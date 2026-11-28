@@ -2,11 +2,10 @@
 
 [![Tests](https://github.com/CarlosdaniDev/pomodoro/actions/workflows/test.yml/badge.svg)](https://github.com/CarlosdaniDev/pomodoro/actions/workflows/test.yml)
 
-**A Pomodoro timer with a dark terminal look, XP levels and a weekly history chart, built with plain HTML, CSS and JavaScript (no libraries, no framework). Installable as a PWA and works offline.**
+**A Pomodoro timer with a progress ring, XP levels and a weekly history chart, built with plain HTML, CSS and JavaScript (no libraries, no framework). Installable as a PWA and works offline.**
 
 🌐 **Live demo:** [carlosdanidev.github.io/pomodoro](https://carlosdanidev.github.io/pomodoro/)
 
-<!-- Add screenshots to a /docs folder and update the paths below -->
 <p align="center">
   <img src="docs/timer.jpeg" alt="Timer running" width="35%">
   <img src="docs/history.jpeg" alt="Weekly history chart" width="35%">
@@ -18,7 +17,9 @@
 
 - Full Pomodoro cycle: 4 focus sessions with short breaks, then a long break.
 - Configurable focus, short break and long break times (saved in the browser).
-- **Skip phase** without counting the session or XP.
+- **Progress ring** around the timer, **mode tabs** (focus, short break, long break) and dots showing where you are in the 4-session cycle.
+- Each phase has its own color: orange for focus, teal for the short break, blue for the long break.
+- **Skip phase** (or switch tabs) without counting the session or XP.
 - **Keyboard shortcuts:** `Space` starts/pauses and `S` skips the phase.
 - Gamification: XP, levels (every 10 sessions) and a daily session counter.
 - **Task per session:** type what you're focusing on; it's saved with every completed session, and recent tasks show up as suggestions.
@@ -33,7 +34,7 @@
 
 ## Tech stack
 
-- **HTML5 / CSS3:** structure and responsive layout
+- **HTML5 / CSS3:** structure, responsive layout and an SVG progress ring; colors are CSS variables, with every text pair checked against WCAG AA contrast
 - **JavaScript (ES6+):** timer logic, state and UI
 - **Web APIs:** Wake Lock, Notifications, Page Visibility, Web Audio, LocalStorage, Service Worker
 - **PWA:** Web App Manifest + Service Worker
